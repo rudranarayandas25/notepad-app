@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Inkwell — your notepad</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg: #0c0e12;
+    --panel: #14171d;
+    --panel-2: #1a1e26;
+    --border: #262b35;
+    --ink: #e7e6e2;
+    --ink-dim: #8b8f98;
+    --accent: #d97a3f;
+    --accent-dim: #7a4a2a;
+    --serif: 'Source Serif 4', Georgia, serif;
+    --mono: 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace;
+  }
+  *{box-sizing:border-box;}
+  html,body{height:100%;}
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--ink);
+    font-family:var(--mono);
+    display:flex;
+    flex-direction:column;
+    height:100vh;
+    overflow:hidden;
+  }
+
+  /* Title bar */
+  .titlebar{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    padding:10px 16px;
+    background:var(--panel);
+    border-bottom:1px solid var(--border);
+  }
+  .brand{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    font-family:var(--serif);
+    font-size:17px;
+    font-weight:600;
+    letter-spacing:0.2px;
+  }
+  .brand .dot{
+    width:9px;height:9px;border-radius:50%;
+    background:var(--accent);
+    box-shadow:0 0 8px var(--accent);
+  }
+  .filename{
+    background:transparent;
+    border:none;
+    color:var(--ink-dim);
+    font-family:var(--mono);
+    font-size:12.5px;
+    border-bottom:1px dashed transparent;
+    padding:2px 4px;
+    outline:none;
+    width:180px;
+  }
+  .filename:focus{ border-bottom:1px dashed var(--accent); color:var(--ink);}
+  .titlebar-actions{ display:flex; gap:6px; align-items:center; }
+  .icon-btn{
+    background:none; border:1px solid transparent; color:var(--ink-dim);
+    width:30px; height:30px; border-radius:6px; cursor:pointer;
+    display:flex; align-items:center; justify-content:center;
+    transition:background .15s, color .15s, border-color .15s;
+  }
+  .icon-btn:hover{ background:var(--panel-2); color:var(--ink); border-color:var(--border); }
+  .icon-btn svg{ width:16px; height:16px; }
+  input[type=file]{ display:none; }
+
+  /* Toolbar */
+  .toolbar{
+    display:flex; align-items:center; gap:4px;
+    padding:8px 14px;
+    background:var(--panel);
+    border-bottom:1px solid var(--border);
+    flex-wrap:wrap;
+    row-gap:8px;
+  }
+  .group{
+    display:flex; align-items:center; gap:3px;
+    padding:0 8px;
+    border-right:1px solid var(--border);
+  }
+  .group:last-child{ border-right:none; }
+  .fmt-btn{
+    background:none; border:1px solid transparent; color:var(--ink);
+    width:28px; height:28px; border-radius:5px; cursor:pointer;
+    font-family:var(--serif); font-size:14px;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .fmt-btn:hover{ background:var(--panel-2); }
+  .fmt-btn.active{ background:var(--accent-dim); color:#fff; }
+  select{
+    background:var(--panel-2);
+    color:var(--ink);
+    border:1px solid var(--border);
+    border-radius:5px;
+    font-family:var(--mono);
+    font-size:12px;
+    padding:5px 6px;
+    cursor:pointer;
+    outline:none;
+  }
+  #fontSize{ width:56px; }
+  #fontFamily{ width:130px; }
+
+  /* ink drop swatches */
+  .swatches{ display:flex; gap:5px; align-items:center; }
+  .drop{
+    width:17px; height:17px; border-radius:50% 50% 50% 4px;
+    transform:rotate(45deg);
+    border:1px solid rgba(255,255,255,0.15);
+    cursor:pointer;
+    transition:transform .12s;
+  }
+  .drop:hover{ transform:rotate(45deg) scale(1.18); }
+  .swatch-label{ font-size:10.5px; color:var(--ink-dim); margin-right:2px; }
+  input[type=color]{
+    -webkit-appearance:none; appearance:none;
+    width:20px; height:20px; border:none; border-radius:50%;
+    background:none; cursor:pointer; padding:0;
+  }
+  input[type=color]::-webkit-color-swatch-wrapper{ padding:0; }
+  input[type=color]::-webkit-color-swatch{ border:1px solid var(--border); border-radius:50%; }
+
+  /* Editor */
+  .editor-wrap{ flex:1; overflow:auto; background:var(--bg); }
+  #editor{
+    max-width:820px;
+    margin:0 auto;
+    min-height:100%;
+    padding:48px 40px 80px;
+    font-family:var(--serif);
+    font-size:17px;
+    line-height:1.7;
+    color:var(--ink);
+    outline:none;
+  }
+  #editor:empty:before{
+    content: attr(data-placeholder);
+    color:var(--ink-dim);
+    pointer-events:none;
+  }
+  #editor ul, #editor ol{ padding-left:22px; }
+
+  /* Status bar */
+  .statusbar{
+    display:flex; align-items:center; justify-content:space-between;
+    padding:8px 16px;
+    background:var(--panel);
+    border-top:1px solid var(--border);
+    font-size:11.5px;
+    color:var(--ink-dim);
+  }
+  .status-pill{
+    background:var(--panel-2);
+    border:1px solid var(--border);
+    border-radius:20px;
+    padding:4px 12px;
+  }
+  .saved-flash{
+    color:var(--accent);
+    opacity:0;
+    transition:opacity .3s;
+  }
+  .saved-flash.show{ opacity:1; }
+
+  ::-webkit-scrollbar{ width:10px; }
+  ::-webkit-scrollbar-track{ background:var(--bg); }
+  ::-webkit-scrollbar-thumb{ background:var(--panel-2); border-radius:6px; border:2px solid var(--bg); }
+</style>
+</head>
+<body>
+
+<div class="titlebar">
+  <div class="brand"><span class="dot"></span> Inkwell
+    <input id="filename" class="filename" value="untitled note" spellcheck="false">
+  </div>
+  <div class="titlebar-actions">
+    <button class="icon-btn" id="newBtn" title="New note">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 5v14M5 12h14"/></svg>
+    </button>
+    <button class="icon-btn" id="openBtn" title="Open a file">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 7h5l2 2h11v9a2 2 0 0 1-2 2H3z"/></svg>
+    </button>
+    <input type="file" id="fileInput" accept=".html,.htm,.txt">
+    <button class="icon-btn" id="saveBtn" title="Save to file">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg>
+    </button>
+  </div>
+</div>
+
+<div class="toolbar">
+  <div class="group">
+    <button class="fmt-btn" data-cmd="bold" title="Bold"><b>B</b></button>
+    <button class="fmt-btn" data-cmd="italic" title="Italic"><i>I</i></button>
+    <button class="fmt-btn" data-cmd="underline" title="Underline"><u>U</u></button>
+    <button class="fmt-btn" data-cmd="strikeThrough" title="Strikethrough"><s>S</s></button>
+  </div>
+  <div class="group">
+    <button class="fmt-btn" data-cmd="insertUnorderedList" title="Bulleted list">•≡</button>
+    <button class="fmt-btn" data-cmd="insertOrderedList" title="Numbered list">1≡</button>
+    <button class="fmt-btn" data-cmd="removeFormat" title="Clear formatting">⨯</button>
+  </div>
+  <div class="group">
+    <select id="fontFamily" title="Font">
+      <option value="'Source Serif 4', Georgia, serif">Serif</option>
+      <option value="'JetBrains Mono', monospace">Mono</option>
+      <option value="Arial, sans-serif">Sans</option>
+      <option value="'Comic Sans MS', cursive">Casual</option>
+      <option value="Georgia, serif">Georgia</option>
+    </select>
+    <select id="fontSize" title="Size">
+      <option value="2">Small</option>
+      <option value="3" selected>Normal</option>
+      <option value="4">Medium</option>
+      <option value="5">Large</option>
+      <option value="6">Huge</option>
+    </select>
+  </div>
+  <div class="group">
+    <span class="swatch-label">ink</span>
+    <div class="swatches" id="inkSwatches">
+      <div class="drop" style="background:#e7e6e2" data-color="#e7e6e2"></div>
+      <div class="drop" style="background:#d97a3f" data-color="#d97a3f"></div>
+      <div class="drop" style="background:#5fb0ea" data-color="#5fb0ea"></div>
+      <div class="drop" style="background:#7fca8f" data-color="#7fca8f"></div>
+      <div class="drop" style="background:#e0648a" data-color="#e0648a"></div>
+    </div>
+    <input type="color" id="inkCustom" value="#e7e6e2" title="Custom ink color">
+  </div>
+  <div class="group">
+    <span class="swatch-label">glow</span>
+    <div class="swatches" id="hiSwatches">
+      <div class="drop" style="background:transparent;border:1px solid var(--ink-dim)" data-color="transparent" title="No highlight"></div>
+      <div class="drop" style="background:#5a4a1f" data-color="#5a4a1f"></div>
+      <div class="drop" style="background:#2f4a35" data-color="#2f4a35"></div>
+      <div class="drop" style="background:#3a3f6b" data-color="#3a3f6b"></div>
+      <div class="drop" style="background:#5c2f3d" data-color="#5c2f3d"></div>
+    </div>
+    <input type="color" id="hiCustom" value="#5a4a1f" title="Custom highlight color">
+  </div>
+</div>
+
+<div class="editor-wrap">
+  <div id="editor" contenteditable="true" data-placeholder="Type your notes here and when you come back all your notes will be right here…" spellcheck="true"></div>
+</div>
+
+<div class="statusbar">
+  <span id="counts">0 characters · 0 words</span>
+  <span class="status-pill"><span id="savedFlash" class="saved-flash">saved ✓</span><span id="autosaveNote"> autosaved locally</span></span>
+</div>
+
+<script>
+const editor = document.getElementById('editor');
+const filenameInput = document.getElementById('filename');
+const counts = document.getElementById('counts');
+const savedFlash = document.getElementById('savedFlash');
+
+// ---- restore autosave ----
+const AUTOSAVE_KEY = 'inkwell_note_content';
+const AUTOSAVE_NAME_KEY = 'inkwell_note_name';
+const saved = localStorage.getItem(AUTOSAVE_KEY);
+if (saved) editor.innerHTML = saved;
+const savedName = localStorage.getItem(AUTOSAVE_NAME_KEY);
+if (savedName) filenameInput.value = savedName;
+updateCounts();
+
+// ---- formatting buttons ----
+document.querySelectorAll('.fmt-btn').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    editor.focus();
+    document.execCommand(btn.dataset.cmd, false, null);
+    refreshActiveStates();
+  });
+});
+
+document.getElementById('fontFamily').addEventListener('change', e=>{
+  editor.focus();
+  document.execCommand('fontName', false, e.target.value);
+});
+document.getElementById('fontSize').addEventListener('change', e=>{
+  editor.focus();
+  document.execCommand('fontSize', false, e.target.value);
+});
+
+function applyColor(cmd, color){
+  editor.focus();
+  if (color === 'transparent'){
+    document.execCommand('hiliteColor', false, 'transparent');
+  } else {
+    document.execCommand(cmd, false, color);
+  }
+}
+document.querySelectorAll('#inkSwatches .drop').forEach(d=>{
+  d.addEventListener('click', ()=> applyColor('foreColor', d.dataset.color));
+});
+document.querySelectorAll('#hiSwatches .drop').forEach(d=>{
+  d.addEventListener('click', ()=> applyColor('hiliteColor', d.dataset.color));
+});
+document.getElementById('inkCustom').addEventListener('input', e=> applyColor('foreColor', e.target.value));
+document.getElementById('hiCustom').addEventListener('input', e=> applyColor('hiliteColor', e.target.value));
+
+function refreshActiveStates(){
+  document.querySelectorAll('.fmt-btn[data-cmd]').forEach(btn=>{
+    try{
+      const active = document.queryCommandState(btn.dataset.cmd);
+      btn.classList.toggle('active', !!active);
+    }catch(e){}
+  });
+}
+editor.addEventListener('keyup', refreshActiveStates);
+editor.addEventListener('mouseup', refreshActiveStates);
+
+// ---- counts + autosave ----
+let saveTimer;
+editor.addEventListener('input', ()=>{
+  updateCounts();
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(autosave, 500);
+});
+filenameInput.addEventListener('input', ()=>{
+  localStorage.setItem(AUTOSAVE_NAME_KEY, filenameInput.value);
+});
+
+function updateCounts(){
+  const text = editor.innerText.trim();
+  const chars = text.length;
+  const words = text.length ? text.split(/\s+/).filter(Boolean).length : 0;
+  counts.textContent = `${chars} character${chars!==1?'s':''} · ${words} word${words!==1?'s':''}`;
+}
+
+function autosave(){
+  localStorage.setItem(AUTOSAVE_KEY, editor.innerHTML);
+  savedFlash.classList.add('show');
+  setTimeout(()=> savedFlash.classList.remove('show'), 1200);
+}
+
+// ---- new note ----
+document.getElementById('newBtn').addEventListener('click', ()=>{
+  if (editor.innerText.trim() && !confirm('Start a new note? Unsaved changes in the current note will be cleared.')) return;
+  editor.innerHTML = '';
+  filenameInput.value = 'untitled note';
+  autosave();
+  updateCounts();
+});
+
+// ---- save to file ----
+document.getElementById('saveBtn').addEventListener('click', ()=>{
+  const name = (filenameInput.value || 'untitled note').trim();
+  const htmlDoc = `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>${escapeHtml(name)}</title>
+  <style>body{font-family:'Source Serif 4', Georgia, serif; font-size:17px; line-height:1.7; max-width:820px; margin:40px auto; padding:0 20px; background:#0c0e12; color:#e7e6e2;}</style>
+  </head><body>${editor.innerHTML}</body></html>`;
+  const blob = new Blob([htmlDoc], {type:'text/html'});
+  downloadBlob(blob, name.endsWith('.html') ? name : name + '.html');
+  autosave();
+});
+
+function escapeHtml(str){
+  return str.replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+}
+
+function downloadBlob(blob, filename){
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+// ---- open a file ----
+document.getElementById('openBtn').addEventListener('click', ()=> document.getElementById('fileInput').click());
+document.getElementById('fileInput').addEventListener('change', (e)=>{
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (ev)=>{
+    const content = ev.target.result;
+    if (file.name.endsWith('.html') || file.name.endsWith('.htm')){
+      const bodyMatch = content.match(/<body[^>]*>([\s\S]*)<\/body>/i);
+      editor.innerHTML = bodyMatch ? bodyMatch[1] : content;
+    } else {
+      editor.innerText = content;
+    }
+    filenameInput.value = file.name.replace(/\.(html?|txt)$/i, '');
+    updateCounts();
+    autosave();
+  };
+  reader.readAsText(file);
+  e.target.value = '';
+});
+
+// keyboard shortcut: Ctrl+S saves
+document.addEventListener('keydown', (e)=>{
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's'){
+    e.preventDefault();
+    document.getElementById('saveBtn').click();
+  }
+});
+</script>
+</body>
+</html>
